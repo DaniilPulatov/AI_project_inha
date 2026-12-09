@@ -1,0 +1,8 @@
+line-length = 170
+target-version = "py311"
+[lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E402", "B008", "B905"]
+
+[lint.per-file-ignores]
+"backend/tests/notebook_reference.py" = ["B023"]  # verbatim notebook code
