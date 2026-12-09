@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-forecast}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-forecast}
+      MONITOR_RO_PASSWORD: ${MONITOR_RO_PASSWORD:?set it in .env}
+    ports: ["5432:5432"]          # dev only
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-forecast}"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-forecast}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-forecast}
+      MODEL_DIR: /srv/artifacts
+      API_URL: http://localhost:8000
+    volumes:
+      - ./artifacts:/srv/artifacts
+      - ./data:/srv/data:ro
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  frontend:
+    build: {context: ./frontend}
+    ports: ["5173:80"]
+    depends_on: [api]
+
+  simulator:
+    profiles: ["demo"]
+    build: {context: ., dockerfile: backend/Dockerfile}
+    env_file: .env
+    environment:
+      API_URL: http://api:8000
+    volumes:
+      - ./data:/srv/data:ro
+    working_dir: /srv
+    command: ["python", "-m", "simulator.simulate", "--scenario", "level_shift", "--weeks", "8"]
+    depends_on: [api]
+
+volumes:
+  pgdata:
