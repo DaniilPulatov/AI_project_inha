@@ -1,0 +1,31 @@
+# Scenarios for simulate.py. The key is the scenario name; CLI flags override these values.
+# start_week = index of the simulated week (0-based) where the fault begins.
+
+# No fault: real held-out data is replayed unchanged and the model forecasts every week.
+normal: {}
+
+level_shift:
+  start_week: 3
+  factor: 1.4          # every sales value x1.4 from start_week on
+
+promo_surge:
+  start_week: 3
+  factor: 3.0          # onpromotion x3
+
+missing_data:
+  start_week: 3
+  n_stores: 5          # random stores that send no rows
+  n_days: 2            # random days of the week where about half of the other rows are missing
+
+late_actuals:
+  delay_weeks: 2       # actuals of week t arrive after week t+2
+
+holiday_shock:
+  start_week: 3
+  description: Simulated national event   # rewind deletes holidays whose description starts with "Simulated"
+  type: Event          # extra national event in the target week
+
+new_series:
+  start_week: 3
+  store_nbr: 99        # unknown store (not in the model categories) -> 422 for that series
+  family: GROCERY I
