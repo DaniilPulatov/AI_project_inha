@@ -7,15 +7,6 @@ import Results from "./pages/Results";
 import Runs from "./pages/Runs";
 import MlConsole from "./pages/ml/MlConsole";
 
-function useDark() {
-  const [dark, setDark] = useState(() => localStorage.getItem("dark") === "1");
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    localStorage.setItem("dark", dark ? "1" : "0");
-  }, [dark]);
-  return [dark, setDark] as const;
-}
-
 /** The role comes from the API key: a key that can read /mlops/models is an ML engineer. */
 function useRole(key: string) {
   return useQuery({
@@ -49,7 +40,7 @@ function Toasts() {
   return (
     <div className="fixed bottom-4 right-4 z-50 space-y-2" aria-live="polite">
       {items.map((t) => (
-        <div key={t.id} className={`card text-sm ${t.kind === "error" ? "border-red-400 text-red-700 dark:text-red-300" : ""}`}>
+        <div key={t.id} className={`border bg-paper px-4 py-3 text-sm ${t.kind === "error" ? "border-bad text-bad" : "border-ink"}`}>
           {t.message}
         </div>
       ))}
@@ -58,31 +49,31 @@ function Toasts() {
 }
 
 export default function App() {
-  const [dark, setDark] = useDark();
   const [key, setKeyState] = useState(getKey());
   const role = useRole(key);
   const qc = useQueryClient();
-  const link = ({ isActive }: { isActive: boolean }) => `px-2 py-1 rounded ${isActive ? "bg-sky-100 dark:bg-sky-900 font-semibold" : ""}`;
+  const link = ({ isActive }: { isActive: boolean }) =>
+    `-mb-px border-b-2 py-4 no-underline transition-colors ${isActive ? "border-accent font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}`;
 
   return (
     <div className="min-h-screen">
-      <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-700 dark:bg-slate-800">
-        <span className="font-bold">📈 Forecast Service</span>
-        <nav className="flex gap-1 text-sm" aria-label="Forecast app">
+      <header className="flex flex-wrap items-center gap-8 border-b border-ink px-8">
+        <span className="text-xl font-bold tracking-tight">DemandOps</span>
+        <nav className="flex gap-6 text-sm" aria-label="Forecast app">
           <NavLink to="/new" className={link}>New forecast</NavLink>
           <NavLink to="/runs" className={link}>Saved runs</NavLink>
         </nav>
         {role.data === "ml_engineer" && (
-          <nav className="flex gap-1 border-l border-slate-300 pl-3 text-sm dark:border-slate-600" aria-label="ML console">
+          <nav className="flex gap-6 border-l border-rule pl-8 text-sm" aria-label="ML console">
             <NavLink to="/ml" className={link}>ML Console</NavLink>
           </nav>
         )}
         <div className="ml-auto flex items-center gap-2 text-sm">
-          <label htmlFor="key" className="text-slate-500">API key</label>
+          <label htmlFor="key" className="muted">API key</label>
           <input
             id="key"
             type="password"
-            className="input w-40"
+            className="input w-44"
             defaultValue={key}
             onBlur={(e) => {
               setKey(e.target.value);
@@ -90,13 +81,12 @@ export default function App() {
               qc.invalidateQueries();
             }}
           />
-          <span className="text-xs text-slate-500">{role.data ?? (role.isError ? "invalid key" : "")}</span>
-          <button className="btn-ghost" onClick={() => setDark(!dark)} aria-label="Toggle dark mode">
-            {dark ? "☀" : "☾"}
-          </button>
+          {(role.data || role.isError) && (
+            <span className={role.isError ? "badge-bad" : "badge-quiet"}>{role.data === "ml_engineer" ? "ML engineer" : role.data ?? "invalid key"}</span>
+          )}
         </div>
       </header>
-      <main className="mx-auto max-w-7xl p-4">
+      <main className="mx-auto max-w-7xl space-y-6 px-8 py-10">
         {!key ? (
           <div className="card">Enter your API key (top right) to start. Ask the admin for one (see API_KEYS in .env).</div>
         ) : (

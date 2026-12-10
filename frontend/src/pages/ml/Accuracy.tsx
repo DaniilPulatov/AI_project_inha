@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, qs } from "../../api";
 import { Chart } from "../../components/Chart";
-import { Empty, Q } from "../../components/ui";
+import { BAD } from "../../util";
+import { Empty, Kpi, Q } from "../../components/ui";
 
 export default function Accuracy() {
   const [version, setVersion] = useState("");
@@ -13,7 +14,7 @@ export default function Accuracy() {
   const bias = useQuery({ queryKey: ["bias", version], queryFn: () => api(`/mlops/metrics/bias${qs({ model_version: version })}`) });
   return (
     <>
-      <h1 className="text-xl font-semibold">Accuracy over time</h1>
+      <h1>Accuracy over time</h1>
       <div className="flex flex-wrap gap-3 text-sm">
         <label>Model <select className="input" value={version} onChange={(e) => setVersion(e.target.value)}>
           <option value="">champion</option>{models.data?.map((m) => <option key={m.version}>{m.version}</option>)}</select></label>
@@ -30,12 +31,28 @@ export default function Accuracy() {
           const line = (metric: string, extra: any[] = []) => ({
             xAxis: { type: "category", data: weeks }, yAxis: { type: "value" },
             series: [
-              ...groups.slice(0, 8).map(([name, rs]: any) => ({ name: scope === "all" ? metric : name, type: "line", data: weeks.map((w) => rs.find((r: any) => r.week === w)?.[metric] ?? null) })),
+              // 4 groups + naive/threshold stay within the 5 palette colours
+              ...groups.slice(0, 4).map(([name, rs]: any) => ({ name: scope === "all" ? metric : name, type: "line", data: weeks.map((w) => rs.find((r: any) => r.week === w)?.[metric] ?? null) })),
               ...extra,
             ],
           });
           const t = d.thresholds;
-          const mark = (y: number, name: string) => ({ name, type: "line", data: [], markLine: { symbol: "none", data: [{ yAxis: y, name }], lineStyle: { color: "#D55E00", type: "dashed" } } });
+          // a real series (not a markLine): its legend colour matches and the y-axis grows to include it
+          const mark = (y: number, name: string) => ({ name, type: "line", data: weeks.map(() => y), symbol: "none", color: BAD, lineStyle: { color: BAD, type: "dashed", width: 1 } });
+          if (scope === "all" && weeks.length < 2) {
+            const r = rows[0];
+            return (
+              <div className="space-y-2">
+                <div className="grid gap-6 sm:grid-cols-4">
+                  <Kpi label="WAPE" value={r.wape?.toFixed(4)} hint={`naive ${r.naive_wape?.toFixed(4)}`} tone={r.wape < r.naive_wape ? "good" : "bad"} />
+                  <Kpi label="Relative MASE" value={r.rel_mase?.toFixed(3)} hint="below 1 = better than naive" tone={r.rel_mase < 1 ? "good" : "bad"} />
+                  <Kpi label="MASE" value={r.mase?.toFixed(3)} hint="scale from training" />
+                  <Kpi label="RMSLE" value={r.rmsle?.toFixed(3)} hint="log scale" />
+                </div>
+                <p className="muted text-sm">One evaluated week so far (ending {r.week}). Charts over time appear from the second week.</p>
+              </div>
+            );
+          }
           return (
             <div className="grid gap-4 lg:grid-cols-2">
               <Chart title="WAPE (model vs naive)" unit="share" csvRows={rows} option={line("wape", [
@@ -50,11 +67,12 @@ export default function Accuracy() {
         }}
       </Q>
       <Q q={bias}>
-        {(b: any) => b.overall.length ? (
+        {(b: any) => b.overall.length >= 2 ? (
           <Chart title="Bias over time" unit="(Σforecast − Σactual) / Σactual" csvRows={b.overall}
             option={{ xAxis: { type: "category", data: b.overall.map((p: any) => p.week) }, yAxis: { type: "value" },
-              series: [{ name: "all", type: "line", data: b.overall.map((p: any) => p.bias), markArea: { itemStyle: { color: "rgba(0,158,115,0.1)" }, data: [[{ yAxis: -0.05 }, { yAxis: 0.05 }]] } },
-                ...b.by_family.slice(0, 6).map((f: any) => ({ name: f.family, type: "line", data: f.points.map((p: any) => p.bias), lineStyle: { width: 1 }, showSymbol: false }))] }} />
+              series: [{ name: "all", type: "line", data: b.overall.map((p: any) => p.bias), markArea: { itemStyle: { color: "rgba(11,122,59,0.07)" }, data: [[{ yAxis: -0.05 }, { yAxis: 0.05 }]] } },
+                ...b.by_family.slice(0, 4).map(  // 1 + 4 series = the 5 palette colours, never cycled
+                (f: any) => ({ name: f.family, type: "line", data: f.points.map((p: any) => p.bias), lineStyle: { width: 1 }, showSymbol: false }))] }} />
         ) : null}
       </Q>
     </>

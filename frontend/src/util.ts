@@ -36,5 +36,10 @@ function saveBlob(blob: Blob, name: string) {
   URL.revokeObjectURL(a.href);
 }
 
-// Okabe-Ito: colour-blind safe categorical palette.
-export const PALETTE = ["#0072B2", "#E69F00", "#009E73", "#D55E00", "#CC79A7", "#56B4E9", "#F0E442", "#000000"];
+// Blue, orange, teal, ochre, magenta: validated for CVD separation and 3:1 contrast on white.
+export const PALETTE = ["#2A55E5", "#F26B1D", "#0E9F8E", "#8A6D00", "#C42A7A"];
+// Status and diverging colours for marks (never series colours): good / bad, and above / below zero.
+export const GOOD = "#0B7A3B";
+export const BAD = "#C8102E";
+export const UP = "#2A55E5";
+export const QUIET = "#A3A3AD";  // marks that are fine, next to BAD ones

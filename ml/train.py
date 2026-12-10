@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -143,14 +144,40 @@ def train(cfg: TrainConfig, say: Callable[[str], None] = print) -> dict:
     path = registry.save_artifact(artifact, Path(model_dir))
     say(f"artifact written to {path}")
 
+    status = ("champion" if cfg.promote else "candidate") if cfg.register else "unregistered"
     if cfg.register:
         from app.db.session import new_session
 
         with new_session() as s:
-            registry.register(s, artifact, path, status="champion" if cfg.promote else "candidate")
-        say(f"registered {version} as {'champion' if cfg.promote else 'candidate'}")
+            registry.register(s, artifact, path, status=status)
+        say(f"registered {version} as {status}")
+    tracking = log_to_mlflow(artifact, path, cfg, status, say)
     hooks.emit("after_train", {"model_version": version, "metrics": val_metrics})
-    return {"version": version, "artifact_path": str(path), "metrics": val_metrics}
+    return {"version": version, "artifact_path": str(path), "metrics": val_metrics, **tracking}
+
+
+def log_to_mlflow(artifact: dict, path: Path, cfg: TrainConfig, status: str, say: Callable[[str], None]) -> dict:
+    """One MLflow run per trained version: params, validation metrics, the artifact folder.
+    Only when MLFLOW_TRACKING_URI is set. The DB registry stays the source of truth for serving."""
+    if not os.environ.get("MLFLOW_TRACKING_URI"):
+        return {}
+    try:
+        import mlflow
+
+        mlflow.set_experiment("demandops")
+        with mlflow.start_run(run_name=artifact["version"]) as run:
+            mlflow.set_tags({"version": artifact["version"], "status": status, "code_version": artifact["code_version"],
+                             "feature_version": str(artifact["feature_version"]), "source": cfg.source})
+            mlflow.log_params({**artifact["params"], "train_start": artifact["train_start"], "train_end": artifact["train_end"],
+                               "window_weeks": cfg.window_weeks, "n_features": len(artifact["feature_list"])})
+            mlflow.log_metrics({k: float(v) for k, v in artifact["metrics"].items()
+                                if isinstance(v, int | float) and not isinstance(v, bool) and np.isfinite(v)})
+            mlflow.log_artifacts(str(path.parent), artifact_path="model")
+        say(f"logged to MLflow run {run.info.run_id}")
+        return {"mlflow_run_id": run.info.run_id, "mlflow_experiment_id": run.info.experiment_id}
+    except Exception as e:  # noqa: BLE001 - tracking is a bonus; a trained, registered model must not be lost over it
+        say(f"MLflow logging failed: {e}")
+        return {}
 
 
 def main() -> None:

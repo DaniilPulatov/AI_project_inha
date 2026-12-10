@@ -33,7 +33,7 @@ export default function Retrain() {
   const candidate = j?.result?.version ?? cmp?.versions?.candidate;
   return (
     <>
-      <h1 className="text-xl font-semibold">Retrain / jobs</h1>
+      <h1>Retrain / jobs</h1>
       <div className="card flex flex-wrap items-end gap-3 text-sm">
         <label>Train until (Sunday, empty = all data)<input type="date" className="input ml-1" value={trainEnd} onChange={(e) => setTrainEnd(e.target.value)} /></label>
         <label>Window (weeks, empty = all)<input className="input ml-1 w-20" value={windowWeeks} onChange={(e) => setWindowWeeks(e.target.value)} /></label>
@@ -45,7 +45,7 @@ export default function Retrain() {
         <Q q={job}>
           {(j: any) => (
             <div className="card text-sm">
-              <div>Job <b>{j.job_id.slice(0, 8)}</b>: <b>{j.status}</b> {j.status === "running" && "⏳ (training takes several minutes)"}</div>
+              <div>Job <b>{j.job_id.slice(0, 8)}</b>: <b>{j.status}</b> {j.status === "running" && <span className="muted ml-2"><span className="dot breathe mr-1.5 bg-muted" aria-hidden="true" />training takes a few minutes</span>}</div>
               {j.result?.version && <div>Candidate: <b>{j.result.version}</b></div>}
               <details className="mt-2"><summary className="cursor-pointer">Logs</summary><pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs">{j.logs}</pre></details>
             </div>
@@ -59,9 +59,9 @@ export default function Retrain() {
           <table><thead><tr><th>Metric</th>{["candidate", "champion", "naive"].filter((k) => cmp[k]).map((k) => <th key={k} className="text-right">{k}{cmp.versions?.[k] ? ` (${cmp.versions[k]})` : ""}</th>)}</tr></thead>
             <tbody>{SHOW.map((m) => <tr key={m}><td>{m}</td>{["candidate", "champion", "naive"].filter((k) => cmp[k]).map((k) => <td key={k} className="text-right">{cmp[k][m] ?? "—"}</td>)}</tr>)}</tbody></table>
           {cmp.seen_holdout && Object.entries(cmp.seen_holdout).some(([, v]) => v) && (
-            <p className="mt-2 text-xs text-orange-700 dark:text-orange-400">Note: {Object.entries(cmp.seen_holdout).filter(([, v]) => v).map(([k]) => k).join(", ")} was trained on these weeks, so its score here is optimistic.</p>
+            <p className="mt-2 text-xs text-bad">Note: {Object.entries(cmp.seen_holdout).filter(([, v]) => v).map(([k]) => k).join(", ")} was trained on these weeks, so its score here is optimistic.</p>
           )}
-          {cmp.candidate_better !== undefined && <p className="mt-2">{cmp.candidate_better ? "✅ Candidate has lower WAPE than the champion." : "Champion is still better (lower WAPE)."}</p>}
+          {cmp.candidate_better !== undefined && <p className="mt-2">{cmp.candidate_better ? <span className="badge-good">Candidate has lower WAPE than the champion</span> : <span className="badge-quiet">Champion is still better (lower WAPE)</span>}</p>}
           {candidate && <button className="btn mt-2" onClick={() => promote.mutate(candidate)}>Promote {candidate}</button>}
         </div>
       )}

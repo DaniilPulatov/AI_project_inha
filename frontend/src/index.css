@@ -1,12 +1,55 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
 
-body { @apply bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100; }
-.card { @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800; }
-.btn { @apply rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-50; }
-.btn-ghost { @apply rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-700; }
-.input { @apply rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800; }
-.tab { @apply rounded-t-lg px-3 py-2 text-sm; }
-.tab-active { @apply bg-white font-semibold dark:bg-slate-800; }
-th { @apply px-2 py-1 text-left font-semibold; }
-td { @apply px-2 py-1; }
+/* Swiss: white, one sans family, black ink, 1 px hairlines, one accent (Klein blue), left-aligned grid. */
+@theme {
+  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+  --color-paper: #ffffff;
+  --color-wash: #f7f7f8;      /* quiet fills: hover, code, table head */
+  --color-rule: #e3e3e8;      /* hairlines */
+  --color-ink: #111111;       /* text 18.9:1 */
+  --color-muted: #5b5b66;     /* secondary text 6.6:1 */
+  --color-accent: #002fa7;    /* the one accent: actions, active state 11.6:1 */
+  --color-accent-deep: #00227a;
+  /* status only, never series colours */
+  --color-good: #0b7a3b;      /* 5.6:1 */
+  --color-bad: #c8102e;       /* 5.8:1 */
+  --color-warn: #8a5a00;      /* 6.1:1 */
+}
+
+@layer base {
+  body { @apply bg-paper font-sans text-ink antialiased; }
+  h1 { @apply text-4xl font-bold tracking-tight; }
+  h2, h3 { @apply font-bold tracking-tight; }
+  a { @apply text-accent underline decoration-accent/30 underline-offset-2 hover:decoration-accent; }
+  table { @apply w-full border-collapse; }
+  th { @apply border-b border-ink px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wider text-muted; }
+  td { @apply border-b border-rule px-2 py-1.5; font-variant-numeric: tabular-nums; }
+  pre, code { @apply bg-wash px-1; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+  :root { accent-color: var(--color-accent); }  /* native radios, checkboxes */
+}
+
+@layer components {
+  /* The signature: numerals as composition, set big and tight, tabular so columns of figures align. */
+  .numeral { @apply font-bold leading-none tracking-tighter; font-variant-numeric: tabular-nums; }
+  .index { @apply text-xs font-semibold text-muted; font-variant-numeric: tabular-nums; }
+
+  /* A section on the grid: a black rule on top, no box, no shadow. */
+  .card { @apply border-t-2 border-ink bg-paper pt-3 pb-4; }
+  .btn { @apply bg-accent px-4 py-2 text-sm font-semibold text-paper transition-colors hover:bg-accent-deep disabled:opacity-40; }
+  .btn-ghost { @apply border border-ink px-4 py-2 text-sm text-ink transition-colors hover:bg-wash disabled:opacity-40; }
+  .input { @apply border border-rule bg-paper px-2 py-1 text-sm text-ink focus:border-accent focus:outline-none; }
+  .tab { @apply -mb-px border-b-2 border-transparent pb-2 text-sm text-muted transition-colors hover:text-ink; }
+  .tab-active { @apply border-accent font-semibold text-ink; }
+  .badge, .badge-good, .badge-bad, .badge-quiet { @apply inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide; }
+  .badge-good { @apply bg-good/10 text-good; }
+  .badge-bad { @apply bg-bad/10 text-bad; }
+  .badge-quiet { @apply bg-wash text-muted; }
+  .dot { @apply inline-block size-2 rounded-full; }
+  .muted { @apply text-muted; }
+}
+
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.breathe { animation: breathe 1600ms ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .breathe { animation: none; } }

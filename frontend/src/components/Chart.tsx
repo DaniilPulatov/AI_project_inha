@@ -2,6 +2,20 @@ import { useEffect, useRef } from "react";
 import * as echarts from "echarts";
 import { PALETTE, downloadCsv } from "../util";
 
+// One theme for every chart: validated palette, black ink, recessive hairline grid, the page's sans.
+const INK = "#111111", MUTED = "#5b5b66", RULE = "#e3e3e8";
+const axis = { axisLine: { lineStyle: { color: RULE } }, axisTick: { show: false }, axisLabel: { color: MUTED }, splitLine: { lineStyle: { color: RULE } } };
+echarts.registerTheme("swiss", {
+  color: PALETTE,
+  backgroundColor: "transparent",
+  textStyle: { fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', color: INK },
+  legend: { textStyle: { color: INK } },
+  tooltip: { backgroundColor: "#ffffff", borderColor: INK, borderWidth: 1, textStyle: { color: INK } },
+  categoryAxis: axis, valueAxis: axis, timeAxis: axis, logAxis: axis,
+  bar: { itemStyle: { borderRadius: [4, 4, 0, 0] }, barMaxWidth: 48 },
+  line: { lineStyle: { width: 2 }, symbolSize: 8 },
+});
+
 /**
  * ECharts wrapper used by every chart: title, units, tooltip, legend,
  * PNG download (toolbox) and CSV download (button, from `csvRows`).
@@ -24,13 +38,10 @@ export function Chart({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
-    const dark = document.documentElement.classList.contains("dark");
-    const chart = echarts.init(ref.current, dark ? "dark" : undefined);
+    const chart = echarts.init(ref.current, "swiss");
     chart.setOption({
-      color: PALETTE,
-      backgroundColor: "transparent",
       tooltip: { trigger: "axis" },
-      legend: { top: 0 },
+      legend: { top: 0, show: Array.isArray(option.series) && option.series.length > 1 },  // one series: the title names it
       grid: { left: 60, right: 20, top: 40, bottom: 40 },
       toolbox: { right: 0, feature: { saveAsImage: { title: "PNG", name: title } } },
       ...option,
@@ -46,13 +57,13 @@ export function Chart({
 
   return (
     <figure className="card">
-      <figcaption className="mb-2 flex items-center justify-between">
-        <span className="font-semibold">
-          {title}
-          {unit && <span className="ml-1 text-xs font-normal text-slate-500">({unit})</span>}
+      <figcaption className="mb-3 flex items-start justify-between gap-4">
+        <span>
+          <span className="block font-bold tracking-tight">{title}</span>
+          {unit && <span className="muted block text-xs">{unit}</span>}
         </span>
         {csvRows && csvRows.length > 0 && (
-          <button className="btn-ghost text-xs" onClick={() => downloadCsv(title, csvRows)} aria-label={`Download ${title} as CSV`}>
+          <button className="btn-ghost px-2 py-1 text-xs" onClick={() => downloadCsv(title, csvRows)} aria-label={`Download ${title} as CSV`}>
             CSV
           </button>
         )}

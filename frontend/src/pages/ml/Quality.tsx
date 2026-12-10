@@ -7,7 +7,7 @@ export default function Quality() {
   const q = useQuery({ queryKey: ["quality"], queryFn: () => api(`/mlops/quality/data?weeks=12`) });
   return (
     <>
-      <h1 className="text-xl font-semibold">Data quality</h1>
+      <h1>Data quality</h1>
       <Q q={q}>
         {(d: any) => !d.available ? <div className="card text-sm">No data loaded.</div> : (
           <>

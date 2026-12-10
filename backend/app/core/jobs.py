@@ -88,3 +88,32 @@ def compare(candidate: str, weeks: int) -> dict:
     if "champion" in out:
         out["candidate_better"] = bool(out["candidate"]["wape"] < out["champion"]["wape"])
     return out
+
+
+# --------------------------------------------------------------------------- automated lifecycle
+# Alerts a new model can fix. Data-feed alerts (missing_series, incomplete_week, nan_share) need a feed fix, not a retrain.
+RETRAIN_ON = ("wape", "rel_mase", "bias", "feature_drift", "target_level")
+
+
+def degradation_alerts(session) -> list[m.Alert]:
+    """Open degradation alerts raised after the newest trained model, i.e. not yet answered by a retrain."""
+    from sqlalchemy import func, select
+
+    q = select(m.Alert).where(m.Alert.kind.in_(RETRAIN_ON), m.Alert.acknowledged.is_(False))
+    newest_model = session.scalar(select(func.max(m.ModelVersion.created_at)))
+    if newest_model is not None:
+        q = q.where(m.Alert.created_at > newest_model)
+    return list(session.execute(q.order_by(m.Alert.id)).scalars())
+
+
+def should_promote(candidate_val_wape: float, comparison: dict) -> tuple[bool, str]:
+    """Promote if the candidate beats the champion on the same recent weeks.
+    Uses the candidate's validation WAPE (fit without those weeks), not its comparison score:
+    the final refit has seen the holdout, which would favour the candidate.
+    Naive is no bar: it is not a model we serve; the choice is champion vs candidate."""
+    champ = comparison.get("champion")
+    if champ is None:
+        return True, "no champion to beat"
+    if candidate_val_wape < champ["wape"]:
+        return True, f"candidate WAPE {candidate_val_wape:.4f} < champion {champ['wape']:.4f}"
+    return False, f"candidate WAPE {candidate_val_wape:.4f} >= champion {champ['wape']:.4f}"

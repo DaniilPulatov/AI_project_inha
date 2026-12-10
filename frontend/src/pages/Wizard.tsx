@@ -41,11 +41,12 @@ export default function Wizard() {
   const steps = ["Scope", "Origin week", "Data checks", "Run"];
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-xl font-semibold">New forecast</h1>
-      <ol className="flex gap-2 text-sm" aria-label="Steps">
+      <h1>New forecast</h1>
+      <ol className="flex gap-4 text-sm" aria-label="Steps">
         {steps.map((s, i) => (
-          <li key={s} className={`rounded-full px-3 py-1 ${step === i + 1 ? "bg-sky-700 text-white" : "bg-slate-200 dark:bg-slate-700"}`}>
-            {i + 1}. {s}
+          <li key={s} aria-current={step === i + 1 ? "step" : undefined}
+            className={`flex-1 border-t-2 pt-2 ${step === i + 1 ? "border-accent font-semibold text-ink" : step > i + 1 ? "border-ink text-ink" : "border-rule text-muted"}`}>
+            <span className="numeral mr-2 text-2xl">{String(i + 1).padStart(2, "0")}</span>{s}
           </li>
         ))}
       </ol>
@@ -108,7 +109,7 @@ export default function Wizard() {
                   <input type="date" className="input ml-2" value={originWeek} step={7} max={w.latest_complete_week}
                     onChange={(e) => setOrigin(e.target.value)} />
                 </label>
-                <p className="text-xs text-slate-500">Default: latest complete week ({w.latest_complete_week}).</p>
+                <p className="text-xs muted">Default: latest complete week ({w.latest_complete_week}).</p>
               </>
             )}
           </Q>
@@ -116,17 +117,17 @@ export default function Wizard() {
             <button className="btn-ghost" onClick={() => setStep(1)}>Back</button>
             <button className="btn" onClick={() => setStep(3)} disabled={!originWeek || new Date(originWeek).getUTCDay() !== 0}>Next</button>
           </div>
-          {originWeek && new Date(originWeek).getUTCDay() !== 0 && <p className="text-sm text-orange-700">Please pick a Sunday.</p>}
+          {originWeek && new Date(originWeek).getUTCDay() !== 0 && <p className="text-sm text-bad">Please pick a Sunday.</p>}
         </div>
       )}
 
       {step === 3 && (
         <div className="card space-y-2 text-sm">
-          <h2 className="font-medium">Data checks</h2>
+          <h2 className="text-xl">Data checks</h2>
           <Check ok={!!weeksQ.data && originWeek <= weeksQ.data.latest_complete_week} label={`Sales for the week ending ${originWeek} are complete`} />
           <Check ok={!!seriesQ.data?.length} label={`${seriesQ.data?.length ?? "…"} store/family series available`} />
           <Check ok={scope === "all" || (series()?.length ?? 0) > 0} label={`${scope === "all" ? "all" : series()?.length ?? 0} series selected`} />
-          <p className="text-xs text-slate-500">Holidays are known in advance; the forecast uses the holiday calendar of the target week.</p>
+          <p className="text-xs muted">Holidays are known in advance; the forecast uses the holiday calendar of the target week.</p>
           <div className="flex gap-2">
             <button className="btn-ghost" onClick={() => setStep(2)}>Back</button>
             <button className="btn" onClick={() => setStep(4)}>Next</button>
@@ -141,7 +142,7 @@ export default function Wizard() {
             <button className="btn-ghost" onClick={() => setStep(3)} disabled={run.isPending}>Back</button>
             <button className="btn" onClick={() => run.mutate()} disabled={run.isPending}>{run.isPending ? "Running…" : "Run forecast"}</button>
           </div>
-          {run.isPending && <div className="h-1 w-full animate-pulse rounded bg-sky-500" role="progressbar" aria-label="running" />}
+          {run.isPending && <div className="breathe h-1.5 w-full rounded-full bg-accent" role="progressbar" aria-label="running" />}
           {run.isError && <ErrorBox error={run.error} />}
         </div>
       )}
@@ -150,5 +151,5 @@ export default function Wizard() {
 }
 
 function Check({ ok, label }: { ok: boolean; label: string }) {
-  return <div>{ok ? "✅" : "⚠️"} {label}</div>;
+  return <div className="flex items-center gap-2"><span className={`${ok ? "badge-good" : "badge-bad"} w-14 justify-center`}>{ok ? "OK" : "Check"}</span> {label}</div>;
 }

@@ -13,7 +13,7 @@ export default function Runs() {
   const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p.slice(-1), id]));
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Saved runs</h1>
+      <h1>Saved runs</h1>
       <Q q={q}>
         {(d) =>
           !d.runs.length ? <Empty>No forecasts yet. <Link className="underline" to="/new">Create one</Link>.</Empty> : (
@@ -22,10 +22,10 @@ export default function Runs() {
                 <thead><tr><th>Compare</th><th>Created</th><th>Target week</th><th>Series</th><th>Model</th><th>By</th><th /></tr></thead>
                 <tbody>
                   {d.runs.map((r) => (
-                    <tr key={r.run_id} className="border-t border-slate-100 dark:border-slate-700">
+                    <tr key={r.run_id} className="border-t border-rule">
                       <td><input type="checkbox" aria-label={`compare ${r.run_id}`} checked={pick.includes(r.run_id)} onChange={() => toggle(r.run_id)} /></td>
                       <td>{new Date(r.created_at).toLocaleString()}</td><td>{r.target_week}</td><td>{r.n_series}</td><td>{r.model_version}</td><td>{r.requested_by}</td>
-                      <td><Link className="text-sky-700 underline dark:text-sky-400" to={`/results/${r.run_id}`}>open</Link></td>
+                      <td><Link to={`/results/${r.run_id}`}>open</Link></td>
                     </tr>
                   ))}
                 </tbody>
@@ -33,7 +33,7 @@ export default function Runs() {
             </div>
           )}
       </Q>
-      {pick.length === 2 ? <Compare a={pick[0]} b={pick[1]} /> : <p className="text-sm text-slate-500">Tick two runs to compare them.</p>}
+      {pick.length === 2 ? <Compare a={pick[0]} b={pick[1]} /> : <p className="text-sm muted">Tick two runs to compare them.</p>}
     </div>
   );
 }
@@ -57,7 +57,7 @@ function Compare({ a, b }: { a: string; b: string }) {
     <div className="space-y-2">
       <div className="card text-sm">
         A: {A.target_week} ({A.model_version}) total {fmt(ta)} · B: {B.target_week} ({B.model_version}) total {fmt(tb)} · difference {pct(ta ? (100 * (tb - ta)) / ta : null)}
-        <span className="ml-2 text-slate-500">(only series present in both runs)</span>
+        <span className="ml-2 muted">(only series present in both runs)</span>
       </div>
       <Chart title="Run A vs run B by family" unit="units" csvRows={rows} height={400}
         option={{ grid: { left: 60, right: 20, top: 40, bottom: 120 }, xAxis: { type: "category", data: rows.map((r) => r.family), axisLabel: { rotate: 45, fontSize: 10 } }, yAxis: { type: "value" },

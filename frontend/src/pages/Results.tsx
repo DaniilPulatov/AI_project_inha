@@ -3,8 +3,8 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, qs, type ForecastItem, type ForecastRun } from "../api";
 import { Chart } from "../components/Chart";
-import { Empty, Kpi, Q, Tabs } from "../components/ui";
-import { downloadCsv, downloadXls, fmt, pct } from "../util";
+import { Caret, Empty, Kpi, Q, Tabs } from "../components/ui";
+import { BAD, PALETTE, UP, downloadCsv, downloadXls, fmt, pct } from "../util";
 
 type Tab = "overview" | "explorer" | "movers" | "season" | "why" | "quality" | "planning";
 const TABS: { id: Tab; label: string }[] = [
@@ -34,9 +34,9 @@ export default function Results() {
     <div className="space-y-4">
       <Q q={runQ}>
         {(r) => (
-          <h1 className="text-xl font-semibold">
+          <h1>
             Forecast for the week ending {r.target_week}
-            <span className="ml-2 text-sm font-normal text-slate-500">run {r.run_id.slice(0, 8)} · model {r.model_version}</span>
+            <span className="muted ml-3 font-sans text-sm font-normal">run {r.run_id.slice(0, 8)} · model {r.model_version}</span>
           </h1>
         )}
       </Q>
@@ -92,7 +92,7 @@ function MoverList({ title, rows }: { title: string; rows: { family: string; cha
   return (
     <div className="card text-sm">
       <div className="mb-1 font-semibold">{title}</div>
-      {rows.length ? rows.map((r) => <div key={r.family} className="flex justify-between"><span>{r.family}</span><span>{pct(r.change_pct)}</span></div>) : <span className="text-slate-500">none</span>}
+      {rows.length ? rows.map((r) => <div key={r.family} className="flex justify-between"><span>{r.family}</span><span>{pct(r.change_pct)}</span></div>) : <span className="muted">none</span>}
     </div>
   );
 }
@@ -111,32 +111,50 @@ function SeriesPicker({ s, items, onPick }: { s: { store_nbr: number; family: st
 function Explorer({ runId, s, items, onPick }: { runId: string; s: { store_nbr: number; family: string }; items: ForecastItem[]; onPick: (s: any) => void }) {
   const q = useQuery({ queryKey: ["explorer", runId, s], queryFn: () => api(`/dashboards/series-explorer${qs({ run_id: runId, ...s, weeks: 52 })}`) });
   return (
-    <div className="space-y-2">
+    <div className="space-y-4">
       <SeriesPicker s={s} items={items} onPick={onPick} />
       <Q q={q} h={360}>
         {(d: any) => {
-          const x = [...d.x, d.forecast.week];
+          // the history can already contain the target week (planned promotions arrive before its sales): add it only once
+          const x: string[] = d.x.includes(d.forecast.week) ? d.x : [...d.x, d.forecast.week];
+          const last = d.actual.reduce((m: number, v: number | null, i: number) => (v === null ? m : i), -1);  // last week with sales
           const fc = x.map((w: string) => (w === d.forecast.week ? d.forecast.value : null));
-          fc[x.length - 2] = d.actual[d.actual.length - 1];  // connect the line to the last actual
+          if (last >= 0) fc[last] = d.actual[last];  // the dashed forecast line starts at last week's actual
           const band = x.map((w: string) => (w === d.forecast.week ? [d.forecast.lower, d.forecast.upper] : null));
+          const lw: number | null = last >= 0 ? d.actual[last] : null;
+          const target = d.x.indexOf(d.forecast.week);
+          const ly: number | null = target >= 0 ? d.last_year[target] : null;
+          const change = (base: number | null) => (base ? (100 * (d.forecast.value - base)) / base : null);  // null when base is 0 or missing
+          const diff = lw === null ? null : d.forecast.value - lw;
           return (
+            <>
+            <div className="grid gap-6 sm:grid-cols-4">
+              <Kpi label="Forecast" value={fmt(d.forecast.value, 1)} hint={`week ending ${d.forecast.week} · 80% range ${fmt(d.forecast.lower, 1)} – ${fmt(d.forecast.upper, 1)}`} />
+              <Kpi label="Last week" value={fmt(lw, 1)} hint={last >= 0 ? `sales, week ending ${d.x[last]}` : "no sales yet"} />
+              <Kpi label="Forecast vs last week" value={pct(change(lw))} tone={change(lw) === null ? undefined : change(lw)! >= 0 ? "good" : "bad"}
+                hint={diff === null ? undefined : `${diff > 0 ? "+" : ""}${fmt(diff, 1)} units`} />
+              <Kpi label="Same week last year" value={fmt(ly, 1)} hint={ly ? `forecast ${pct(change(ly))} vs last year` : "no sales a year ago"} />
+            </div>
             <Chart title={`Store ${d.store_nbr} · ${d.family}: history and forecast`} unit="units / week" height={380}
               csvRows={d.x.map((w: string, i: number) => ({ week: w, actual: d.actual[i], last_year: d.last_year[i], roll4: d.roll4_mean[i], roll12: d.roll12_mean[i] }))}
               option={{
                 xAxis: { type: "category", data: x }, yAxis: { type: "value" },
                 series: [
-                  { name: "actual", type: "line", data: d.actual, showSymbol: false },
+                  { name: "actual", type: "line", data: d.actual, showSymbol: false,
+                    markPoint: last < 0 ? undefined : { symbol: "circle", symbolSize: 8, data: [{ coord: [last, d.actual[last]], value: d.actual[last] }],
+                      label: { show: true, position: "top", color: "#111111", formatter: (p: any) => `last week ${fmt(p.value)}` } } },
                   { name: "same week last year", type: "line", data: d.last_year, showSymbol: false, lineStyle: { type: "dotted" } },
                   { name: "4-week mean", type: "line", data: d.roll4_mean, showSymbol: false, lineStyle: { width: 1 } },
                   { name: "12-week mean", type: "line", data: d.roll12_mean, showSymbol: false, lineStyle: { width: 1 } },
                   { name: "forecast", type: "line", data: fc, symbolSize: 8, lineStyle: { type: "dashed", width: 2 } },
-                  { name: "80% range", type: "custom", data: band.map((b: any, i: number) => (b && b[0] !== null ? [i, b[0], b[1]] : null)).filter(Boolean),
+                  { name: "80% range", type: "custom", color: PALETTE[4], z: 1, data: band.map((b: any, i: number) => (b && b[0] !== null ? [i, b[0], b[1]] : null)).filter(Boolean),
                     renderItem: (_: any, api: any) => {
                       const lo = api.coord([api.value(0), api.value(1)]), hi = api.coord([api.value(0), api.value(2)]);
-                      return { type: "line", shape: { x1: lo[0], y1: lo[1], x2: hi[0], y2: hi[1] }, style: { stroke: "#D55E00", lineWidth: 6, opacity: 0.4 } };
+                      return { type: "line", shape: { x1: lo[0], y1: lo[1], x2: hi[0], y2: hi[1] }, style: { stroke: PALETTE[4], lineWidth: 6, opacity: 0.4 }  /* the forecast's colour, faded */ };
                     } } as any,
                 ],
               }} />
+            </>
           );
         }}
       </Q>
@@ -150,10 +168,10 @@ function MoverTable({ rows, onPick }: { rows: any[]; onPick: (s: any) => void })
       <thead><tr><th>Store</th><th>Family</th><th className="text-right">Forecast</th><th className="text-right">Last week</th><th className="text-right">Change</th><th>Flags</th></tr></thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={`${r.store_nbr}${r.family}`} className="cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700" onClick={() => onPick(r)}>
+          <tr key={`${r.store_nbr}${r.family}`} className="cursor-pointer hover:bg-wash" onClick={() => onPick(r)}>
             <td>{r.store_nbr}</td><td>{r.family}</td><td className="text-right">{fmt(r.forecast)}</td><td className="text-right">{fmt(r.last_week)}</td>
             <td className="text-right">{pct(r.change_pct)}</td>
-            <td>{r.unusual && "⚠ unusual "}{r.sparse && "sparse "}{r.new && "new"}</td>
+            <td className="space-x-1">{r.unusual && <span className="badge-bad">unusual</span>}{r.sparse && <span className="badge-quiet">sparse</span>}{r.new && <span className="badge-quiet">new</span>}</td>
           </tr>
         ))}
       </tbody>
@@ -169,8 +187,8 @@ function Movers({ runId, onPick }: { runId: string; onPick: (s: any) => void }) 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="card"><h3 className="mb-2 font-semibold">Largest changes (units)</h3><MoverTable rows={d.largest_abs_change} onPick={onPick} /></div>
           <div className="card"><h3 className="mb-2 font-semibold">Largest changes (%)</h3><MoverTable rows={d.largest_pct_change} onPick={onPick} /></div>
-          <div className="card"><h3 className="mb-2 font-semibold">Unusual forecasts</h3>{d.unusual.length ? <MoverTable rows={d.unusual} onPick={onPick} /> : <span className="text-sm text-slate-500">none</span>}</div>
-          <div className="card"><h3 className="mb-2 font-semibold">Sparse or new series (less reliable)</h3>{d.sparse_or_new.length ? <MoverTable rows={d.sparse_or_new} onPick={onPick} /> : <span className="text-sm text-slate-500">none</span>}</div>
+          <div className="card"><h3 className="mb-2 font-semibold">Unusual forecasts</h3>{d.unusual.length ? <MoverTable rows={d.unusual} onPick={onPick} /> : <span className="text-sm muted">none</span>}</div>
+          <div className="card"><h3 className="mb-2 font-semibold">Sparse or new series (less reliable)</h3>{d.sparse_or_new.length ? <MoverTable rows={d.sparse_or_new} onPick={onPick} /> : <span className="text-sm muted">none</span>}</div>
         </div>
       )}
     </Q>
@@ -198,7 +216,7 @@ function Season({ s }: { s: { store_nbr: number; family: string } | null }) {
               option={{ xAxis: { type: "category", data: d.month.x }, yAxis: { type: "value" }, series: [{ name: "avg sales", type: "bar", data: d.month.y }] }} />
             <div className="card text-sm">
               <h3 className="mb-2 font-semibold">Upcoming holidays & events</h3>
-              {d.upcoming_holidays.length ? d.upcoming_holidays.map((h: any) => <div key={h.date + h.description}>{h.date} · {h.description} <span className="text-slate-500">({h.type})</span></div>) : <span className="text-slate-500">none in the next weeks</span>}
+              {d.upcoming_holidays.length ? d.upcoming_holidays.map((h: any) => <div key={h.date + h.description}>{h.date} · {h.description} <span className="muted">({h.type})</span></div>) : <span className="muted">none in the next weeks</span>}
             </div>
           </div>
         )}
@@ -227,11 +245,11 @@ function Why({ runId, s, items, onPick }: { runId: string; s: { store_nbr: numbe
             <Chart title="What moved this forecast up or down" unit="% effect on the forecast" height={360} csvRows={d.drivers}
               option={{ grid: { left: 200, right: 30, top: 30, bottom: 30 }, tooltip: { trigger: "item", formatter: (p: any) => `${rows[p.dataIndex].label}: ${pct(p.value)}` },
                 xAxis: { type: "value" }, yAxis: { type: "category", data: rows.map((r: any) => r.label) },
-                series: [{ type: "bar", data: rows.map((r: any) => ({ value: r.effect_pct, itemStyle: { color: r.effect_pct >= 0 ? "#0072B2" : "#D55E00" } })) }] }} />
+                series: [{ type: "bar", data: rows.map((r: any) => ({ value: r.effect_pct, itemStyle: { color: r.effect_pct >= 0 ? UP : BAD } })) }] }} />
           );
         }}
       </Q>
-      <p className="text-xs text-slate-500">Each bar shows how much one input pushed this week's forecast up (blue) or down (orange) compared with a typical forecast.</p>
+      <p className="text-xs muted">Each bar shows how much one input pushed this week's forecast up (blue bars) or down (red bars) compared with a typical forecast.</p>
     </div>
   );
 }
@@ -248,11 +266,11 @@ function Quality() {
                 series: [{ name: "actual", type: "line", data: d.weeks.map((w: any) => w.actual_total) }, { name: "forecast", type: "line", data: d.weeks.map((w: any) => w.forecast_total) }] }} />
             <div className="card text-sm">
               <h3 className="mb-2 font-semibold">How far off were we? (by family)</h3>
-              <p className="mb-2 text-xs text-slate-500">Avg. error = total absolute miss as % of actual sales. Compared with the simple rule "next week = this week".</p>
+              <p className="mb-2 text-xs muted">Avg. error = total absolute miss as % of actual sales. Compared with the simple rule "next week = this week".</p>
               <table className="w-full"><thead><tr><th>Family</th><th className="text-right">Avg. error</th><th>vs. "same as last week"</th></tr></thead>
                 <tbody>{d.families.map((f: any) => (
                   <tr key={f.family}><td>{f.family}</td><td className="text-right">{pct(f.error_pct)}</td>
-                    <td>{f.better_than_last_week ? <span className="rounded bg-emerald-100 px-1 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">better ✓</span> : <span className="rounded bg-orange-100 px-1 text-orange-800 dark:bg-orange-900 dark:text-orange-200">worse</span>}</td></tr>
+                    <td>{f.better_than_last_week ? <span className="badge-good">better</span> : <span className="badge-bad">worse</span>}</td></tr>
                 ))}</tbody></table>
             </div>
           </div>
@@ -295,7 +313,7 @@ function ForecastTable({ items, runId, onPick }: { items: ForecastItem[]; runId:
   const head = (col: typeof sort.col, label: string, right = false) => (
     <th className={`cursor-pointer select-none ${right ? "text-right" : ""}`} aria-sort={sort.col === col ? (sort.asc ? "ascending" : "descending") : "none"}
       onClick={() => setSort({ col, asc: sort.col === col ? !sort.asc : false })}>
-      {label}{sort.col === col ? (sort.asc ? " ▲" : " ▼") : ""}
+      {label}{sort.col === col && <Caret asc={sort.asc} />}
     </th>
   );
   const exportRows = rows.map(({ change, ...r }) => ({ ...r, change_pct: change === null ? null : Math.round(change * 10) / 10 }));
@@ -304,7 +322,7 @@ function ForecastTable({ items, runId, onPick }: { items: ForecastItem[]; runId:
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h3 className="font-semibold">All forecasts</h3>
         <input className="input" placeholder="Search family or store #" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
-        <span className="text-xs text-slate-500">{rows.length} rows</span>
+        <span className="text-xs muted">{rows.length} rows</span>
         <div className="ml-auto flex gap-2">
           <button className="btn-ghost" onClick={() => downloadCsv(`forecast-${runId.slice(0, 8)}`, exportRows)}>Export CSV</button>
           <button className="btn-ghost" onClick={() => downloadXls(`forecast-${runId.slice(0, 8)}`, exportRows)}>Export Excel</button>
@@ -312,14 +330,14 @@ function ForecastTable({ items, runId, onPick }: { items: ForecastItem[]; runId:
       </div>
       <div className="max-h-[480px] overflow-auto">
         <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-white dark:bg-slate-800">
+          <thead className="sticky top-0 bg-paper">
             <tr>{head("store_nbr", "Store")}{head("family", "Family")}{head("prediction", "Forecast", true)}{head("naive_prediction", "Last week", true)}{head("change", "Change", true)}<th className="text-right">Likely range (80%)</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={`${r.store_nbr}${r.family}`} className="cursor-pointer border-t border-slate-100 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-700" onClick={() => onPick(r)}>
+              <tr key={`${r.store_nbr}${r.family}`} className="cursor-pointer border-t border-rule hover:bg-wash" onClick={() => onPick(r)}>
                 <td>{r.store_nbr}</td><td>{r.family}</td><td className="text-right">{fmt(r.prediction)}</td><td className="text-right">{fmt(r.naive_prediction)}</td>
-                <td className="text-right">{pct(r.change)}</td><td className="text-right text-slate-500">{r.lower !== null ? `${fmt(r.lower)} – ${fmt(r.upper)}` : "—"}</td>
+                <td className="text-right">{pct(r.change)}</td><td className="text-right muted">{r.lower !== null ? `${fmt(r.lower)} – ${fmt(r.upper)}` : "—"}</td>
               </tr>
             ))}
           </tbody>

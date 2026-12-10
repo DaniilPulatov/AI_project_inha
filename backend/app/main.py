@@ -15,7 +15,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app import errors
 from app.api.v1 import dashboards, data, forecast, health, series
-from app.api.v1.mlops import drift, jobs, metrics, models, quality, runs, simulator
+from app.api.v1.mlops import drift, jobs, metrics, models, pipeline, quality, runs, simulator
 from app.config import get_settings
 from app.core import hooks, monitor
 from app.db import models as m
@@ -54,7 +54,7 @@ def create_app() -> FastAPI:
     for r in (health.router, forecast.router, series.router, data.router, dashboards.router):
         user.include_router(r)
     mlops = APIRouter(prefix="/api/v1/mlops")
-    for r in (models.router, jobs.router, metrics.router, drift.router, quality.router, runs.router, simulator.router):
+    for r in (models.router, jobs.router, metrics.router, drift.router, quality.router, runs.router, simulator.router, pipeline.router):
         mlops.include_router(r)
     app.include_router(user)
     app.include_router(mlops)

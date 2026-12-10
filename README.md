@@ -156,6 +156,27 @@ The demo story:
 
 The simulator page in the ML Console needs `DEMO_MODE=true`.
 
+## Server deployment (MLflow + Prefect)
+
+The server runs `docker-compose.yml` plus `docker-compose.server.yml` (the server's `.env` sets `COMPOSE_FILE`, so plain
+`docker compose` uses both). Containers listen on 127.0.0.1 only; host nginx (`deploy/nginx.conf`, HTTPS by certbot) is the way in.
+
+| URL | What | Login |
+|---|---|---|
+| `https://demandops.thrasherzone.uk` | Web app and API | API key from `API_KEYS` in the server `.env` |
+| `https://mlflow.thrasherzone.uk` | MLflow: one run per trained model (params, metrics, artifact, promote decision) | `demandops` / `BASIC_AUTH_PASSWORD` |
+| `https://prefect.thrasherzone.uk` | Prefect: the `demand-pipeline` flow, its runs and logs | same |
+
+- **One database server:** Postgres holds the app database plus `mlflow` and `prefect` (created by `docker/initdb/02-mlops-dbs.sh`).
+- **Pipeline** (`pipelines/flows.py`, container `pipeline`): daily at 06:00 UTC, or **Run** in the Prefect UI.
+  Each run ingests the next held-back week(s) → monitoring → if a degradation alert (WAPE, relative MASE, bias, drift,
+  target level) is open and no model was trained since: retrain → compare with the champion on the same weeks →
+  promote automatically if the candidate, trained without the last 2 weeks, beats the champion on them (`jobs.should_promote`).
+- **Demo run:** in Prefect, run `demand-pipeline` with `scenario=level_shift`, `weeks=4`, `start_week=0`. Alerts fire after
+  2 shifted weeks, the pipeline retrains and promotes. Reset in ML Console → Simulator to replay.
+- **Backups:** `demandops-backup.timer` dumps all databases nightly to `/var/backups/demandops/` (7 days kept).
+- **Update the code:** copy the changed files to `/opt/demandops`, then `docker compose up -d --build`.
+
 ## How to add a feature
 
 1. Compute it in `backend/app/core/features.py`. Only use information known before the target week:

@@ -72,6 +72,11 @@ class Settings:
         default_factory=lambda: os.environ.get("CORS_ORIGINS", "http://localhost:5173").split(",")
     )
     api_url: str = field(default_factory=lambda: os.environ.get("API_URL", "http://localhost:8000"))
+    # Pipeline page (ML Console): Prefect API to read runs from, and the public UIs to link to. Empty = not deployed.
+    prefect_api_url: str = field(default_factory=lambda: os.environ.get("PREFECT_API_URL", ""))
+    prefect_api_auth: str = field(default_factory=lambda: os.environ.get("PREFECT_API_AUTH_STRING", ""))
+    prefect_ui_url: str = field(default_factory=lambda: os.environ.get("PREFECT_UI_URL", ""))
+    mlflow_ui_url: str = field(default_factory=lambda: os.environ.get("MLFLOW_UI_URL", ""))
 
 
 @lru_cache

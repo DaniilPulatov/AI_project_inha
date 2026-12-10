@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend backend
 COPY ml ml
 COPY simulator simulator
+COPY pipelines pipelines
 ENV PYTHONPATH=/srv/backend:/srv PYTHONUNBUFFERED=1
 WORKDIR /srv/backend
 EXPOSE 8000

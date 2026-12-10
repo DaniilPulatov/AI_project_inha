@@ -30,8 +30,8 @@ export default function Simulator() {
   }, [running, qc]);
   return (
     <>
-      <h1 className="text-xl font-semibold">Simulator</h1>
-      <p className="text-sm text-slate-500">
+      <h1>Simulator</h1>
+      <p className="text-sm muted">
         Replays held-out weeks: forecast → actuals arrive → metrics update. Each run continues after the last simulated week.
         "normal" sends real data; the other scenarios inject faults to show monitoring at work. "Reset to start" rewinds to the seed cutoff.
       </p>
@@ -53,7 +53,7 @@ export default function Simulator() {
       <Q q={st}>
         {(s: any) => (
           <div className="card text-sm">
-            <div>Status: <b>{s.running ? "running ⏳" : "idle"}</b> {s.params && <span className="text-slate-500">({s.params.scenario}, {s.params.weeks} weeks)</span>}</div>
+            <div>Status: <b>{s.running ? <><span className="dot breathe mr-1.5 bg-muted" aria-hidden="true" />running</> : "idle"}</b> {s.params && <span className="muted">({s.params.scenario}, {s.params.weeks} weeks)</span>}</div>
             {s.error && <ErrorBox error={{ message: s.error }} />}
             {s.summary && <pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(s.summary, null, 1)}</pre>}
           </div>

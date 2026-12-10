@@ -26,17 +26,17 @@ export default function Alerts() {
 
   return (
     <>
-      <div className="flex items-center gap-3"><h1 className="text-xl font-semibold">Alerts</h1>
+      <div className="flex items-center gap-3"><h1>Alerts</h1>
         <label className="text-sm"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> show acknowledged</label>
         <button className="btn-ghost ml-auto" onClick={() => evaluate.mutate()}>Evaluate rules now</button></div>
       <Q q={q}>
-        {(alerts) => !alerts.length ? <Empty>No alerts. 🎉</Empty> : (
+        {(alerts) => !alerts.length ? <Empty>No alerts.</Empty> : (
           <div className="card overflow-auto text-sm">
             <table className="w-full"><thead><tr><th>Time</th><th>Severity</th><th>Kind</th><th>Details</th><th /></tr></thead>
               <tbody>{alerts.map((a) => (
-                <tr key={a.id} className={`border-t border-slate-100 dark:border-slate-700 ${a.acknowledged ? "opacity-50" : ""}`}>
+                <tr key={a.id} className={`border-t border-rule ${a.acknowledged ? "opacity-50" : ""}`}>
                   <td>{String(a.created_at).slice(0, 19)}</td>
-                  <td><span className={`rounded px-1 ${a.severity === "critical" ? "bg-red-100 text-red-800" : "bg-orange-100 text-orange-800"}`}>{a.severity}</span></td>
+                  <td><span className={a.severity === "critical" ? "badge-bad" : a.severity === "warning" ? "badge bg-warn/10 text-warn" : "badge-quiet"}>{a.severity}</span></td>
                   <td>{a.kind}</td><td className="text-xs"><code>{JSON.stringify(a.payload)}</code></td>
                   <td>{!a.acknowledged && <button className="btn-ghost text-xs" onClick={() => ack.mutate(a.id)}>Acknowledge</button>}</td>
                 </tr>

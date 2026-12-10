@@ -1,0 +1,67 @@
+# Server additions on top of docker-compose.yml: MLflow, Prefect and the pipeline worker.
+# Use both files (the server's .env sets COMPOSE_FILE=docker-compose.yml:docker-compose.server.yml).
+# Docker-published ports bypass ufw, so every port binds to 127.0.0.1; host nginx is the only way in.
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+
+  api:
+    ports: !override ["127.0.0.1:8000:8000"]
+    restart: unless-stopped
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      # ML Console -> Pipeline: reads runs from Prefect, links to both UIs
+      PREFECT_API_URL: http://prefect-server:4200/api
+      PREFECT_API_AUTH_STRING: demandops:${BASIC_AUTH_PASSWORD}
+      PREFECT_UI_URL: https://prefect.thrasherzone.uk
+      MLFLOW_UI_URL: https://mlflow.thrasherzone.uk
+
+  frontend:
+    ports: !override ["127.0.0.1:8080:80"]
+    restart: unless-stopped
+
+  mlflow:
+    build: {context: ./docker/mlflow}
+    restart: unless-stopped
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000 --workers 2
+      --backend-store-uri postgresql://${POSTGRES_USER:-forecast}:${POSTGRES_PASSWORD}@db:5432/mlflow
+      --artifacts-destination /mlartifacts --serve-artifacts
+      --allowed-hosts mlflow.thrasherzone.uk,mlflow:5000,localhost:5000,127.0.0.1:5000
+      --cors-allowed-origins https://mlflow.thrasherzone.uk
+    volumes: [mlartifacts:/mlartifacts]
+    ports: ["127.0.0.1:5000:5000"]
+    depends_on: {db: {condition: service_healthy}}
+
+  prefect-server:
+    image: prefecthq/prefect:3.9.6-python3.12
+    restart: unless-stopped
+    command: ["prefect", "server", "start", "--host", "0.0.0.0"]
+    environment:
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://${POSTGRES_USER:-forecast}:${POSTGRES_PASSWORD}@db:5432/prefect
+      PREFECT_UI_API_URL: https://prefect.thrasherzone.uk/api
+      PREFECT_SERVER_API_AUTH_STRING: demandops:${BASIC_AUTH_PASSWORD:?set it in .env}
+    ports: ["127.0.0.1:4200:4200"]
+    depends_on: {db: {condition: service_healthy}}
+
+  pipeline:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-forecast}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-forecast}
+      MODEL_DIR: /srv/artifacts
+      API_URL: http://api:8000
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      PREFECT_API_URL: http://prefect-server:4200/api
+      PREFECT_API_AUTH_STRING: demandops:${BASIC_AUTH_PASSWORD}
+    volumes:
+      - ./artifacts:/srv/artifacts
+      - ./data:/srv/data:ro
+    working_dir: /srv
+    command: ["python", "-m", "pipelines.flows"]
+    depends_on: [api, mlflow, prefect-server]
+
+volumes:
+  mlartifacts:

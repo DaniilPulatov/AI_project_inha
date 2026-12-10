@@ -1,0 +1,7 @@
+[Unit]
+Description=Dump the DemandOps databases
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/demandops/deploy/backup.sh
